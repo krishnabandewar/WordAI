@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Open in Word — Demo</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="bg-gray-50 min-h-screen flex items-center justify-center p-6">
+    <div class="w-full max-w-2xl bg-white rounded-2xl shadow p-6">
+      <h1 class="text-2xl font-semibold mb-4">Ask AI — Open in Word Demo</h1>
+
+      <textarea id="question" rows="4" class="w-full p-3 border rounded mb-3" placeholder="Ask something..."></textarea>
+      <div class="flex gap-3 mb-4">
+        <button id="askBtn" class="px-4 py-2 bg-blue-600 text-white rounded">Ask AI</button>
+        <button id="openBtn" class="px-4 py-2 bg-green-600 text-white rounded">Open in Word</button>
+      </div>
+
+      <div>
+        <h2 class="font-medium mb-2">AI Answer</h2>
+        <pre id="answer" class="whitespace-pre-wrap bg-gray-100 p-4 rounded min-h-[120px]">Your answer will appear here</pre>
+      </div>
+
+      <div id="notes" class="text-sm text-gray-500 mt-3">
+        Note: Make sure Ollama is running locally and model <code>llama3.1</code> is pulled.
+      </div>
+    </div>
+
+    <script>
+      const askBtn = document.getElementById('askBtn');
+      const openBtn = document.getElementById('openBtn');
+      const answerEl = document.getElementById('answer');
+      const questionEl = document.getElementById('question');
+
+      askBtn.addEventListener('click', async () => {
+        const q = questionEl.value.trim();
+        if (!q) return alert('Type a question');
+        askBtn.disabled = true;
+        askBtn.textContent = 'Thinking...';
+        try {
+          const r = await fetch('/ask', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ question: q }),
+          });
+          const data = await r.json();
+          if (data.error) {
+            const detail = data.details ? ` (${data.details})` : '';
+            answerEl.textContent = 'Error: ' + (data.error || JSON.stringify(data)) + detail;
+          } else {
+            answerEl.textContent = data.answer || '';
+          }
+        } catch (err) {
+          answerEl.textContent = 'Network error: ' + String(err);
+        } finally {
+          askBtn.disabled = false;
+          askBtn.textContent = 'Ask AI';
+        }
+      });
+
+      openBtn.addEventListener('click', async () => {
+        const text = answerEl.textContent.trim();
+        if (!text) return alert('No answer to open');
+
+        openBtn.disabled = true;
+        openBtn.textContent = 'Preparing...';
+
+        try {
+          // Generate docx on server
+          const r = await fetch('/generate-docx', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text }),
+          });
+          const data = await r.json();
+          if (data.ok) {
+            const openResp = await fetch('/open-word-local', {
+              method: 'POST',
+            });
+            const openData = await openResp.json();
+            if (!openResp.ok || !openData.ok) {
+              throw new Error(openData?.details || 'Failed to launch Word');
+            }
+          } else {
+            alert('Failed to generate docx');
+          }
+        } catch (err) {
+          alert('Network error: ' + String(err));
+        } finally {
+          openBtn.disabled = false;
+          openBtn.textContent = 'Open in Word';
+        }
+      });
+    </script>
+  </body>
+</html>

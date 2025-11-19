@@ -1,0 +1,7 @@
+server/node_modules/
+frontend/node_modules/
+server/temp/
+*.log
+.DS_Store
+Thumbs.db
+
